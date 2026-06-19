@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: bdml_postgres
+    environment:
+      POSTGRES_USER: bdml
+      POSTGRES_PASSWORD: bdml
+      POSTGRES_DB: bdml
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bdml -d bdml"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio:
+    image: quay.io/minio/minio:latest
+    container_name: bdml_minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  minio-init:
+    image: quay.io/minio/mc:latest
+    container_name: bdml_minio_init
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 2; done;
+      mc mb -p local/bdml-lake || true;
+      exit 0;
+      "
+
+  jupyterhub:
+    build: ./docker/jupyterhub
+    container_name: bdml_jupyterhub
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./notebooks:/home/student/work
+      - ./:/srv/project
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
+  superset:
+    build: ./docker/superset
+    container_name: bdml_superset
+    environment:
+      SUPERSET_SECRET_KEY: bdml_secret_key_change_me
+      TALISMAN_ENABLED: "False"
+    ports:
+      - "8088:8088"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      /bin/bash -c "
+      superset db upgrade &&
+      superset fab create-admin
+        --username admin
+        --firstname Superset
+        --lastname Admin
+        --email admin@example.com
+        --password admin || true &&
+      superset init &&
+      superset run -h 0.0.0.0 -p 8088
+      "
+
+volumes:
+  pg_data:
+  minio_data:

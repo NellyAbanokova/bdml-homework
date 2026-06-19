@@ -1,0 +1,43 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Jupyter temporary files
+.ipynb_checkpoints/
+
+# Environment files
+.env
+.venv/
+venv/
+env/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code local settings
+.vscode/
+
+# Docker/local volumes if created inside project
+pg_data/
+minio_data/
+superset_home/
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Large/generated ML artifacts
+models/
+*.joblib
+*.pkl
+
+# Local parquet/csv exports if accidentally saved outside MinIO
+*.parquet
+*.csv
